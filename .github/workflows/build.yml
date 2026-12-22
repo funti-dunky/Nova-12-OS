@@ -1,0 +1,36 @@
+name: Build Nova 12 ISO
+
+on: [push]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install OS Dev Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ binutils grub-pc-bin xorriso mtools
+
+      - name: Compile Bootloader & Kernel
+        run: |
+          as --32 boot.s -o boot.o
+          g++ -m32 -c kernel.cpp -o kernel.o -ffreestanding -O2 -Wall -Wextra -fno-exceptions -fno-rtti
+          ld -m elf_i386 -T linker.ld -nostdlib boot.o kernel.o -o nova.bin
+
+      - name: Create Bootable ISO
+        run: |
+          mkdir -p isodir/boot/grub
+          cp nova.bin isodir/boot/nova.bin
+          echo 'set timeout=0' > isodir/boot/grub/grub.cfg
+          echo 'set default=0' >> isodir/boot/grub/grub.cfg
+          echo 'menuentry "Nova 12 OS" { multiboot /boot/nova.bin }' >> isodir/boot/grub/grub.cfg
+          grub-mkrescue -o nova-12.iso isodir
+
+      - name: Upload ISO Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nova-12-ISO
+          path: nova-12.iso
